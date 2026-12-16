@@ -1,0 +1,46 @@
+# Padrão: o agente usa o OpenRouter, com a chave OPENROUTER_API_KEY do arquivo .env.
+#   docker compose run --rm agente
+# Opcional: Ollama em um contêiner, com o perfil "ollama".
+#   docker compose --profile ollama run --rm agente-ollama
+
+x-base: &base
+  build: .
+  image: agente-do-zero
+  volumes:
+    - .:/app                 # o código e o banco ficam na sua pasta, não na imagem
+  stdin_open: true           # conversa no terminal
+  tty: true
+  user: "${UID_GID:-1000:1000}"   # no Linux, arquivos criados ficam com o seu usuário
+
+services:
+  agente:
+    <<: *base
+    environment:
+      PROVEDOR: openrouter
+      MODELO: ${MODELO_OPENROUTER:-qwen/qwen3-8b}
+
+  agente-ollama:
+    <<: *base
+    profiles: ["ollama"]
+    depends_on: [ollama]
+    environment:
+      PROVEDOR: ollama
+      MODELO: ${MODELO_OLLAMA:-qwen3:8b}
+      OLLAMA_HOST: http://ollama:11434
+
+  ollama:
+    image: ollama/ollama
+    profiles: ["ollama"]
+    volumes:
+      - ollama:/root/.ollama  # os modelos baixados ficam guardados entre execuções
+    # Com GPU NVIDIA (e o NVIDIA Container Toolkit instalado), descomente:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  ollama:

@@ -1,0 +1,11 @@
+.env
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+dados/*.db
+saidas/*
+!saidas/.gitkeep
+.vscode
+.idea

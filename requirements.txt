@@ -1,0 +1,9 @@
+# Agente (P1 a P4)
+ollama>=0.6.5,<0.7        # agente.py usa ollama._utils.convert_function_to_tool: fixe a série 0.6
+openai>=1.40              # cliente do OpenRouter (API no formato da OpenAI)
+python-dotenv>=1.0        # lê o arquivo .env
+pandas>=2.0
+matplotlib>=3.8
+
+# Extensão: servidor MCP (servidor_mcp.py)
+mcp>=2.3,<3               # na série 1.x a classe se chamava FastMCP

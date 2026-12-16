@@ -1,0 +1,20 @@
+# Segredos
+.env
+
+# Gerados pelos scripts
+dados/*.db
+saidas/*
+!saidas/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
