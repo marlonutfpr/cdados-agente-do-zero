@@ -101,25 +101,34 @@ Com o Ollama instalado (https://ollama.com/download), rode `ollama pull qwen3:8b
 
 ## Conectar o Claude pelo MCP
 
-`servidor_mcp.py` expõe `listar_tabelas` e `consultar_sql` pelo Model Context Protocol. Com ele conectado, o próprio Claude consulta o banco de vendas: ele escreve o SQL, e o servidor executa em modo somente leitura. O servidor não chama nenhum LLM, então não precisa de chave de API. Antes, gere o banco (`criar_banco.py`) e, no Docker, construa a imagem (`docker compose build`).
+`servidor_mcp.py` expõe `listar_tabelas` e `consultar_sql` pelo Model Context Protocol. Com ele conectado, o próprio Claude consulta o banco de vendas: ele escreve o SQL, e o servidor executa em modo somente leitura. O servidor não chama nenhum LLM, então não precisa de chave de API: quem raciocina é o Claude.
 
-Nos exemplos abaixo, troque `/caminho/do/projeto` pelo caminho absoluto desta pasta.
+O transporte é stdio: o Claude inicia o servidor sozinho quando precisa. Você não precisa deixar nada rodando.
 
-**Claude Code:**
+### Claude Desktop
 
-```bash
-claude mcp add vendas -- docker compose -f /caminho/do/projeto/docker-compose.yml run --rm -T agente python servidor_mcp.py
-```
-
-Sem Docker, aponte para o Python do ambiente virtual:
+**1. Prepare o projeto.** Com Docker (recomendado), construa a imagem e gere o banco uma vez:
 
 ```bash
-claude mcp add vendas -- /caminho/do/projeto/.venv/bin/python /caminho/do/projeto/servidor_mcp.py
+docker compose build
+docker compose run --rm agente python criar_banco.py
 ```
 
-Confira com `claude mcp list` e pergunte, por exemplo, "Use o servidor vendas: quantos pedidos existem?".
+Sem Docker, siga [Rodar sem Docker](#rodar-sem-docker) até o `python criar_banco.py`.
 
-**Claude Desktop:** em *Settings > Developer > Edit Config*, acrescente o servidor ao `claude_desktop_config.json` e reinicie o aplicativo:
+**2. Descubra o caminho absoluto da pasta do projeto.** Rode `pwd` dentro dela (no Windows, `cd` no Prompt de Comando). Nos exemplos abaixo, troque `/caminho/do/projeto` por esse caminho.
+
+**3. Abra o arquivo de configuração.** No Claude Desktop, vá em *Settings > Developer > Edit Config*. O aplicativo cria e mostra o `claude_desktop_config.json`, que fica em:
+
+| Sistema | Arquivo |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` |
+
+**4. Acrescente o servidor `vendas`** dentro de `mcpServers`. Se o arquivo já tiver outros servidores, inclua só o bloco `"vendas"`, separado dos demais por vírgula.
+
+Com Docker:
 
 ```json
 {
@@ -133,9 +142,61 @@ Confira com `claude mcp list` e pergunte, por exemplo, "Use o servidor vendas: q
 }
 ```
 
-Sem Docker, use `"command": "/caminho/do/projeto/.venv/bin/python"` e `"args": ["/caminho/do/projeto/servidor_mcp.py"]`. No Windows, o Python do ambiente virtual fica em `.venv\Scripts\python.exe`. Se o Claude Desktop não encontrar o `docker`, use o caminho completo do executável, que `which docker` mostra (no Windows, `where docker`).
+Sem Docker, aponte para o Python do ambiente virtual:
 
-O `-T` é necessário: sem ele, o Docker abre um terminal virtual, que atrapalha a troca de mensagens do MCP. Para inspecionar o servidor sem o Claude, use o MCP Inspector:
+```json
+{
+  "mcpServers": {
+    "vendas": {
+      "command": "/caminho/do/projeto/.venv/bin/python",
+      "args": ["/caminho/do/projeto/servidor_mcp.py"]
+    }
+  }
+}
+```
+
+No Windows, escreva os caminhos no JSON com barras duplas, como `"C:\\Users\\voce\\agente-do-zero\\docker-compose.yml"`; o Python do ambiente virtual fica em `.venv\\Scripts\\python.exe`.
+
+**5. Feche e abra o Claude Desktop.** Feche o aplicativo de verdade (no macOS, *Cmd+Q*; no Windows e no Linux, *Sair* no ícone da bandeja), não só a janela. Ele lê a configuração ao iniciar.
+
+**6. Confira e use.** Em *Settings > Developer*, o servidor `vendas` deve aparecer como *running*. Numa conversa nova, o menu de ferramentas da caixa de mensagem lista `vendas`, com `listar_tabelas` e `consultar_sql`. Pergunte, por exemplo:
+
+- "Quantos pedidos existem no banco de vendas?"
+- "Quais as 5 cidades com mais clientes? Monte uma tabela."
+- "Compare o faturamento por categoria no primeiro e no segundo semestre de 2025."
+
+Na primeira vez que usar uma ferramenta, o Claude pede sua permissão. Ele pode chamar as ferramentas várias vezes seguidas: primeiro lê o esquema, depois escreve as consultas.
+
+**Se não funcionar:**
+
+| Sintoma | O que fazer |
+|---|---|
+| `vendas` não aparece em *Settings > Developer* | Erro de sintaxe no JSON (vírgula sobrando ou faltando, barra simples no Windows). Valide o arquivo e reinicie o aplicativo |
+| `spawn docker ENOENT` ou "command not found" | O Claude Desktop não achou o `docker`. Use o caminho completo em `"command"`, que `which docker` mostra (no Windows, `where docker`), por exemplo `/usr/local/bin/docker` |
+| O servidor aparece como *failed* | Veja o log em `logs/mcp-server-vendas.log`, na pasta do Claude (macOS: `~/Library/Logs/Claude/`; Windows: `%APPDATA%\Claude\logs\`; Linux: `~/.config/Claude/logs/`) |
+| `Cannot connect to the Docker daemon` | O Docker não está rodando: abra o Docker Desktop ou inicie o serviço |
+| `no such table` | Falta gerar o banco (passo 1) |
+| Demora na primeira chamada | A imagem ainda não foi construída e o Docker está construindo; rode `docker compose build` antes |
+
+Não tire o `-T` dos argumentos: sem ele, o Docker abre um terminal virtual, que atrapalha a troca de mensagens do MCP.
+
+### Claude Code
+
+```bash
+claude mcp add vendas -- docker compose -f /caminho/do/projeto/docker-compose.yml run --rm -T agente python servidor_mcp.py
+```
+
+Sem Docker:
+
+```bash
+claude mcp add vendas -- /caminho/do/projeto/.venv/bin/python /caminho/do/projeto/servidor_mcp.py
+```
+
+Confira com `claude mcp list` e pergunte, por exemplo, "Use o servidor vendas: quantos pedidos existem?".
+
+### Inspecionar o servidor sem o Claude
+
+O MCP Inspector abre uma página onde você chama as ferramentas à mão:
 
 ```bash
 npx @modelcontextprotocol/inspector python servidor_mcp.py
