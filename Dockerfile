@@ -1,4 +1,4 @@
-# Imagem do agente da oficina. Uso com o docker compose: veja a seção Docker do README.
+# Imagem do assistente de vendas. Uso com o docker compose: veja a seção Docker do README.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

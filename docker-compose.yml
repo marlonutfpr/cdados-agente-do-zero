@@ -1,6 +1,8 @@
-# Padrão: o agente usa o OpenRouter, com a chave OPENROUTER_API_KEY do arquivo .env.
-#   docker compose run --rm agente
-# Opcional: Ollama em um contêiner, com o perfil "ollama".
+# Com o OpenRouter (padrão), usando a chave OPENROUTER_API_KEY do arquivo .env:
+#   docker compose up -d interface          interface web em http://localhost:8501
+#   docker compose run --rm agente          conversa pelo terminal
+# Com o Ollama em um contêiner (perfil "ollama"):
+#   docker compose --profile ollama up -d interface-ollama
 #   docker compose --profile ollama run --rm agente-ollama
 
 x-base: &base
@@ -12,21 +14,42 @@ x-base: &base
   tty: true
   user: "${UID_GID:-1000:1000}"   # no Linux, arquivos criados ficam com o seu usuário
 
+x-openrouter: &openrouter
+  PROVEDOR: openrouter
+  MODELO: ${MODELO_OPENROUTER:-qwen/qwen3-8b}
+  NOME_EMPRESA: ${NOME_EMPRESA:-Loja Exemplo}
+
+x-ollama: &ollama
+  PROVEDOR: ollama
+  MODELO: ${MODELO_OLLAMA:-qwen3:8b}
+  OLLAMA_HOST: http://ollama:11434
+  NOME_EMPRESA: ${NOME_EMPRESA:-Loja Exemplo}
+
+x-interface: &interface
+  command: streamlit run interface.py --server.address=0.0.0.0 --server.headless=true
+  ports:
+    - "${PORTA_INTERFACE:-8501}:8501"   # outra porta no seu computador: PORTA_INTERFACE no .env
+
 services:
   agente:
     <<: *base
-    environment:
-      PROVEDOR: openrouter
-      MODELO: ${MODELO_OPENROUTER:-qwen/qwen3-8b}
+    environment: *openrouter
+
+  interface:
+    <<: [*base, *interface]
+    environment: *openrouter
 
   agente-ollama:
     <<: *base
     profiles: ["ollama"]
     depends_on: [ollama]
-    environment:
-      PROVEDOR: ollama
-      MODELO: ${MODELO_OLLAMA:-qwen3:8b}
-      OLLAMA_HOST: http://ollama:11434
+    environment: *ollama
+
+  interface-ollama:
+    <<: [*base, *interface]
+    profiles: ["ollama"]
+    depends_on: [ollama]
+    environment: *ollama
 
   ollama:
     image: ollama/ollama

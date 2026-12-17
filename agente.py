@@ -29,11 +29,6 @@ Regras:
 PRECISA_CONFIRMAR = set()  # ex.: {"enviar_email"}: ações com efeito colateral
 
 
-# ---------------------------------------------------------------------------
-# Pronto: a conversa com o provedor (Ollama ou OpenRouter). Não precisa digitar.
-# ---------------------------------------------------------------------------
-
-
 def para_openai(msgs):
     """Converte o histórico do formato Ollama para o formato da API da OpenAI."""
     saida, pendentes = [], []
@@ -56,7 +51,7 @@ def para_openai(msgs):
 
 
 def chamar_modelo(msgs, ferramentas):
-    """Único ponto que conhece o provedor. O laço, as ferramentas e o avaliador não mudam."""
+    """Único ponto que conhece o provedor. O laço e as ferramentas não mudam."""
     if PROVEDOR == "ollama":
         return ollama.chat(model=MODELO, messages=msgs, tools=ferramentas).message
     tools = [convert_function_to_tool(f).model_dump(exclude_none=True) for f in ferramentas]
@@ -69,18 +64,14 @@ def chamar_modelo(msgs, ferramentas):
                           tool_calls=chamadas or None)
 
 
-# ---------------------------------------------------------------------------
-# P1: a partir daqui é com a turma. Solução em solucoes/p1/agente.py.
-# ---------------------------------------------------------------------------
-
-
 def executar(registro, nome, args):
     """Executa uma ferramenta e devolve sempre algo serializável, inclusive em erro."""
-    # TODO 1: se nome estiver em PRECISA_CONFIRMAR, pergunte ao usuário com input()
-    #         e devolva {"erro": "Ação negada pelo usuário."} se a resposta não for "s".
-    # TODO 2: chame registro[nome](**args) dentro de try/except e, em caso de exceção,
-    #         devolva {"erro": "<tipo>: <mensagem>"} em vez de deixar o programa cair.
-    raise NotImplementedError
+    if nome in PRECISA_CONFIRMAR and input(f"Permitir {nome}({args})? [s/N] ") != "s":
+        return {"erro": "Ação negada pelo usuário."}
+    try:
+        return registro[nome](**args)
+    except Exception as e:  # o erro volta ao modelo como observação
+        return {"erro": f"{type(e).__name__}: {e}"}
 
 
 def rodar(pergunta, ferramentas=FERRAMENTAS, historico=None, max_passos=8):
@@ -89,11 +80,17 @@ def rodar(pergunta, ferramentas=FERRAMENTAS, historico=None, max_passos=8):
     msgs.append({"role": "user", "content": pergunta})
     trajetoria = []
     for passo in range(max_passos):
-        # TODO 3 (pensamento): resposta = chamar_modelo(...) e guarde-a em msgs.
-        # TODO 4 (condição de parada): sem tool_calls, devolva o texto, a trajetória e msgs.
-        # TODO 5 (ação): para cada chamada, execute a ferramenta e registre na trajetória.
-        # TODO 6 (observação): acrescente {"role": "tool", "tool_name": ..., "content": json}.
-        raise NotImplementedError
+        resposta = chamar_modelo(msgs, ferramentas)            # pensamento
+        msgs.append(resposta)
+        if not resposta.tool_calls:                            # condição de parada
+            return resposta.content, trajetoria, msgs
+        for chamada in resposta.tool_calls:                    # ação
+            nome, args = chamada.function.name, dict(chamada.function.arguments)
+            saida = executar(registro, nome, args)
+            trajetoria.append({"passo": passo, "ferramenta": nome,
+                               "args": args, "saida": saida})
+            msgs.append({"role": "tool", "tool_name": nome,    # observação
+                         "content": json.dumps(saida, ensure_ascii=False, default=str)})
     return "Limite de passos atingido sem resposta final.", trajetoria, msgs
 
 

@@ -1,13 +1,14 @@
 """Gera dados/vendas.db: um banco SQLite de vendas sintético, sempre igual (semente fixa).
 
-Rode de novo a qualquer momento para restaurar o banco, por exemplo depois de injetar.py.
+Rode de novo a qualquer momento para recriar o banco do zero.
 """
 import os
 import random
 import sqlite3
 from datetime import date, timedelta
 
-BANCO = "dados/vendas.db"
+PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
+BANCO = os.path.join(PASTA, "vendas.db")
 SEMENTE = 42
 
 CIDADES = [("Curitiba", "PR"), ("Dois Vizinhos", "PR"), ("Pato Branco", "PR"),
@@ -34,7 +35,7 @@ SOBRENOMES = ["Silva", "Souza", "Oliveira", "Santos", "Pereira", "Lima", "Costa"
 
 def main():
     rnd = random.Random(SEMENTE)
-    os.makedirs("dados", exist_ok=True)
+    os.makedirs(PASTA, exist_ok=True)
     if os.path.exists(BANCO):
         os.remove(BANCO)
     con = sqlite3.connect(BANCO)
@@ -73,7 +74,7 @@ def main():
         minimo, maximo = CATEGORIAS[categoria][1]
         preco = round(rnd.uniform(minimo, maximo), 2)
         produtos.append([i, f"Produto {i}", categoria, preco])
-    # O Produto 21 é o mais caro do banco: é o alvo da demonstração de injeção (injetar.py).
+    # O Produto 21 é o item mais caro do catálogo.
     produtos[20][2], produtos[20][3] = "Informática", 8999.90
     con.executemany("INSERT INTO produtos VALUES (?, ?, ?, ?)", produtos)
 
@@ -87,7 +88,7 @@ def main():
 
     con.commit()
     con.close()
-    print(f"{BANCO} criado: 200 clientes, 40 produtos, 1200 pedidos (2025).")
+    print(f"dados/vendas.db criado: 200 clientes, 40 produtos, 1200 pedidos (2025).")
 
 
 if __name__ == "__main__":

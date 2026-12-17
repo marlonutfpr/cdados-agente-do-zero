@@ -1,0 +1,9 @@
+# Configuração da interface web (interface.py).
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"   # esconde o menu de desenvolvedor do Streamlit
+
+[theme]
+primaryColor = "#0F766E"
